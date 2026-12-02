@@ -1,45 +1,3 @@
-// import React from 'react';
-// import { motion } from 'framer-motion';
-// import { Building2, Briefcase, Landmark } from 'lucide-react';
-
-// export default function B2B() {
-//   return (
-//     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-//       <section className="py-24 px-6 md:px-12 bg-charcoal text-white text-center">
-//         <div className="max-w-4xl mx-auto">
-//           <h1 className="text-4xl md:text-5xl font-serif text-gold mb-6">B2B & Hospitality Solutions</h1>
-//           <p className="text-lg text-gray-300 leading-relaxed font-light">
-//             We operate with a B2B-first approach, serving interior designers, architects, hoteliers, and commercial real estate developers globally with bespoke fabric solutions that add comfort, style, and lasting value.
-//           </p>
-//         </div>
-//       </section>
-
-//       <section className="py-20 px-6 md:px-12 max-w-7xl mx-auto -mt-10 relative z-10">
-//         <div className="grid md:grid-cols-3 gap-8">
-//           <div className="p-10 bg-white shadow-xl border-t-4 border-gold">
-//             <Building2 className="w-12 h-12 text-gold mb-6" />
-//             <h3 className="text-2xl font-serif mb-4">Hotels & Resorts</h3>
-//             <p className="text-gray-600 text-sm leading-relaxed">Fire-retardant, highly durable, and aesthetically superior fabrics tailored for the high demands of the hospitality sector. We understand the need for both luxury and longevity.</p>
-//           </div>
-//           <div className="p-10 bg-white shadow-xl border-t-4 border-gold">
-//             <Briefcase className="w-12 h-12 text-gold mb-6" />
-//             <h3 className="text-2xl font-serif mb-4">Commercial Spaces</h3>
-//             <p className="text-gray-600 text-sm leading-relaxed">Sleek blinds and durable upholstery perfect for corporate offices, theaters, and retail environments. Designed to handle high foot traffic while maintaining a premium look.</p>
-//           </div>
-//           <div className="p-10 bg-white shadow-xl border-t-4 border-gold">
-//             <Landmark className="w-12 h-12 text-gold mb-6" />
-//             <h3 className="text-2xl font-serif mb-4">Luxury Residences</h3>
-//             <p className="text-gray-600 text-sm leading-relaxed">Collaborating directly with architects and interior designers to bring bespoke residential visions to reality. We provide customized designs tailored for exclusive homes.</p>
-//           </div>
-//         </div>
-//       </section>
-//     </motion.div>
-//   );
-// }
-
-
-
-
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -135,7 +93,7 @@ export default function B2B() {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const currentSector = SECTORS.find(s => s.id === activeTab) || SECTORS[0];
-
+  
   return (
     <motion.div 
       initial={{ opacity: 0 }} 

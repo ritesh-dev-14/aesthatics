@@ -8,9 +8,32 @@ import logo from '../images/logo.webp';
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
+  const [isHeroVisible, setIsHeroVisible] = useState(true);
   const location = useLocation();
+  const isHome = location.pathname === '/';
   const toggleButtonRef = useRef(null);
   const closeButtonRef = useRef(null);
+
+  useEffect(() => {
+    if (!isHome) {
+      setIsHeroVisible(false);
+      return undefined;
+    }
+
+    const hero = document.querySelector('.home-hero--sequence');
+    if (!hero) {
+      setIsHeroVisible(false);
+      return undefined;
+    }
+
+    setIsHeroVisible(true);
+    const observer = new IntersectionObserver(([entry]) => {
+      setIsHeroVisible(entry.isIntersecting);
+    });
+    observer.observe(hero);
+
+    return () => observer.disconnect();
+  }, [isHome]);
 
   useEffect(() => {
     setIsOpen(false);
@@ -36,7 +59,7 @@ export default function Navbar() {
 
   return (
     <>
-    <header className="site-header">
+    <header className={`site-header${isHome ? ' site-header--home' : ''}${isHome && isHeroVisible ? ' is-over-hero' : ''}`}>
       <nav className="site-nav" aria-label="Main navigation">
         <Link to="/" className="site-nav__brand" aria-label="Aesthetic Homez home">
           <img src={logo} alt="Aesthetic Homez — By Swastik Home Decor" />

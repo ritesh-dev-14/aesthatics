@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-react';
 import image1 from "../images/image1.webp";
@@ -14,6 +14,24 @@ import image9 from "../images/image9.webp";
 import image10 from "../images/image10.webp";
 import image11 from "../images/image11.webp";
 import image12 from "../images/image12.webp";
+
+const frameModules = import.meta.glob('../../frames/ezgif-frame-*.jpg', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+});
+const heroFrames = Object.keys(frameModules)
+  .sort()
+  .map((path) => frameModules[path]);
+
+const scrollFrameModules = import.meta.glob('../../frames1/ezgif-frame-*.jpg', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+});
+const scrollFrames = Object.keys(scrollFrameModules)
+  .sort()
+  .map((path) => scrollFrameModules[path]);
 
 const collections = [
   {
@@ -186,6 +204,11 @@ function FullscreenFeature() {
   const imageScale = useTransform(scrollYProgress, [0, 1], reduceMotion ? [1, 1] : [1.12, 1]);
   const copyOpacity = useTransform(scrollYProgress, [0.35, 0.85], reduceMotion ? [1, 1] : [0, 1]);
   const copyY = useTransform(scrollYProgress, [0.35, 0.85], reduceMotion ? [0, 0] : [24, 0]);
+  const wordAOpacity = useTransform(scrollYProgress, reduceMotion ? [0, 1] : [0.1, 0.22], reduceMotion ? [1, 1] : [0, 1]);
+  const wordSofterOpacity = useTransform(scrollYProgress, reduceMotion ? [0, 1] : [0.2, 0.34], reduceMotion ? [1, 1] : [0, 1]);
+  const wordKindOpacity = useTransform(scrollYProgress, reduceMotion ? [0, 1] : [0.3, 0.44], reduceMotion ? [1, 1] : [0, 1]);
+  const wordOfOpacity = useTransform(scrollYProgress, reduceMotion ? [0, 1] : [0.4, 0.54], reduceMotion ? [1, 1] : [0, 1]);
+  const wordBeautifulOpacity = useTransform(scrollYProgress, reduceMotion ? [0, 1] : [0.5, 0.64], reduceMotion ? [1, 1] : [0, 1]);
 
   return (
     <section ref={sectionRef} className="fullscreen-feature" aria-label="Aesthetic Homez interiors">
@@ -201,15 +224,276 @@ function FullscreenFeature() {
           style={{ scale: imageScale }}
         />
         <div className="fullscreen-feature__shade" />
-        <motion.div className="fullscreen-feature__copy" style={{ opacity: copyOpacity, y: copyY }}>
-          <p className="fullscreen-feature__eyebrow">The art of feeling at home</p>
-          <h2>A softer kind<br />of <em>beautiful.</em></h2>
-          <Link to="/collections" className="fullscreen-feature__link">
-            Explore the collection <ArrowUpRight size={17} aria-hidden="true" />
-          </Link>
+        <motion.div className="fullscreen-feature__copy" style={{ y: copyY }}>
+          <motion.p className="fullscreen-feature__eyebrow" style={{ opacity: copyOpacity }}>
+            The art of feeling at home
+          </motion.p>
+          <h2>
+            <motion.span style={{ opacity: wordAOpacity }}>A</motion.span>{' '}
+            <motion.span style={{ opacity: wordSofterOpacity }}>softer</motion.span>{' '}
+            <motion.span style={{ opacity: wordKindOpacity }}>kind</motion.span>
+            <br />
+            <motion.span style={{ opacity: wordOfOpacity }}>of</motion.span>{' '}
+            <em><motion.span style={{ opacity: wordBeautifulOpacity }}>beautiful.</motion.span></em>
+          </h2>
+          <motion.div style={{ opacity: copyOpacity }}>
+            <Link to="/collections" className="fullscreen-feature__link">
+              Explore the collection <ArrowUpRight size={17} aria-hidden="true" />
+            </Link>
+          </motion.div>
         </motion.div>
         <span className="fullscreen-feature__caption">Aesthetic Homez · Made for living</span>
       </motion.div>
+    </section>
+  );
+}
+
+function ScrollFrameSequence() {
+  const sectionRef = useRef(null);
+  const canvasRef = useRef(null);
+  const ambientCanvasRef = useRef(null);
+  const frameCounterRef = useRef(null);
+  const renderProgressRef = useRef(null);
+  const reduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start start', 'end end'],
+  });
+  const sideOpacity = useTransform(scrollYProgress, [0, 0.12, 0.88, 1], reduceMotion ? [1, 1, 1, 1] : [0.35, 1, 1, 0.35]);
+  const leftSideX = useTransform(scrollYProgress, [0, 0.12, 0.88, 1], reduceMotion ? [0, 0, 0, 0] : [-16, 0, 0, -12]);
+  const rightSideX = useTransform(scrollYProgress, [0, 0.12, 0.88, 1], reduceMotion ? [0, 0, 0, 0] : [16, 0, 0, 12]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ambientCanvas = ambientCanvasRef.current;
+    const section = sectionRef.current;
+    const context = canvas?.getContext('2d');
+    const ambientContext = ambientCanvas?.getContext('2d');
+
+    if (!canvas || !context || !section || scrollFrames.length === 0) {
+      console.error('The homepage scroll frame sequence could not be initialized.');
+      return undefined;
+    }
+
+    const imageCache = new Map();
+    let frameIndex = 0;
+    let drawnIndex = -1;
+    let drawRequest = 0;
+    let resizeObserver;
+
+    const frameLabel = (index) => `${String(index + 1).padStart(3, '0')} / ${scrollFrames.length}`;
+
+    const draw = (image) => {
+      if (!image?.complete || !image.naturalWidth || !canvas.width || !canvas.height) return;
+
+      const { width, height } = canvas;
+      const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+      const drawWidth = image.naturalWidth * scale;
+      const drawHeight = image.naturalHeight * scale;
+
+      context.clearRect(0, 0, width, height);
+      context.drawImage(
+        image,
+        (width - drawWidth) / 2,
+        (height - drawHeight) / 2,
+        drawWidth,
+        drawHeight,
+      );
+
+      if (ambientContext && ambientCanvas && window.innerWidth <= 700) {
+        ambientContext.clearRect(0, 0, ambientCanvas.width, ambientCanvas.height);
+        ambientContext.drawImage(image, 0, 0, ambientCanvas.width, ambientCanvas.height);
+      }
+    };
+
+    const drawNearestFrame = () => {
+      drawRequest = 0;
+      let nearestIndex = -1;
+      let nearestDistance = Infinity;
+
+      imageCache.forEach((image, index) => {
+        if (image.complete && image.naturalWidth > 0) {
+          const distance = Math.abs(index - frameIndex);
+          if (distance < nearestDistance) {
+            nearestIndex = index;
+            nearestDistance = distance;
+          }
+        }
+      });
+
+      if (nearestIndex >= 0 && nearestIndex !== drawnIndex) {
+        drawnIndex = nearestIndex;
+        draw(imageCache.get(nearestIndex));
+      }
+    };
+
+    const requestDraw = () => {
+      if (!drawRequest) drawRequest = window.requestAnimationFrame(drawNearestFrame);
+    };
+
+    const loadFrame = (index) => {
+      if (index < 0 || index >= scrollFrames.length || imageCache.has(index)) return;
+
+      const image = new Image();
+      image.decoding = 'async';
+      imageCache.set(index, image);
+      image.onload = requestDraw;
+      image.onerror = () => {
+        imageCache.delete(index);
+        console.error(`Failed to load homepage scroll frame ${frameLabel(index)}.`);
+      };
+      image.src = scrollFrames[index];
+    };
+
+    const prepareFrames = (index) => {
+      const first = Math.max(0, index - 8);
+      const last = Math.min(scrollFrames.length - 1, index + 16);
+
+      for (let frame = first; frame <= last; frame += 1) loadFrame(frame);
+
+      imageCache.forEach((image, cachedIndex) => {
+        if (cachedIndex < first - 8 || cachedIndex > last + 8) {
+          image.onload = null;
+          image.onerror = null;
+          imageCache.delete(cachedIndex);
+        }
+      });
+    };
+
+    const resizeCanvas = () => {
+      const rect = canvas.getBoundingClientRect();
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * pixelRatio);
+      canvas.height = Math.round(rect.height * pixelRatio);
+      if (ambientCanvas) {
+        ambientCanvas.width = 320;
+        ambientCanvas.height = 180;
+      }
+      drawnIndex = -1;
+      requestDraw();
+    };
+
+    renderProgressRef.current = (progress) => {
+      frameIndex = Math.max(0, Math.min(scrollFrames.length - 1, Math.round(progress * (scrollFrames.length - 1))));
+      if (frameCounterRef.current) frameCounterRef.current.textContent = frameLabel(frameIndex);
+      prepareFrames(frameIndex);
+      requestDraw();
+    };
+
+    const firstFrame = new Image();
+    firstFrame.decoding = 'async';
+    imageCache.set(0, firstFrame);
+    firstFrame.onload = requestDraw;
+    firstFrame.onerror = () => console.error('Failed to load the first homepage scroll frame.');
+    firstFrame.src = scrollFrames[0];
+    renderProgressRef.current(0);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(resizeCanvas);
+      resizeObserver.observe(canvas);
+    } else {
+      window.addEventListener('resize', resizeCanvas);
+    }
+    resizeCanvas();
+
+    return () => {
+      renderProgressRef.current = null;
+      if (drawRequest) window.cancelAnimationFrame(drawRequest);
+      if (resizeObserver) resizeObserver.disconnect();
+      else window.removeEventListener('resize', resizeCanvas);
+      imageCache.forEach((image) => {
+        image.onload = null;
+        image.onerror = null;
+      });
+      imageCache.clear();
+    };
+  }, []);
+
+  useMotionValueEvent(scrollYProgress, 'change', (progress) => {
+    renderProgressRef.current?.(progress);
+  });
+
+  return (
+    <section
+      ref={sectionRef}
+      className="scroll-frame-sequence"
+      aria-label="Scroll-controlled interior image sequence"
+    >
+      <div className="scroll-frame-sequence__stage">
+        <motion.aside
+          className="scroll-frame-sequence__side scroll-frame-sequence__side--left"
+          style={{ opacity: sideOpacity, x: leftSideX }}
+          aria-hidden="true"
+        >
+          <span className="scroll-frame-sequence__plus">+</span>
+          <span className="scroll-frame-sequence__brand">AESTHETIC HOMEZ</span>
+          <span className="scroll-frame-sequence__vertical">SPACES MADE PERSONAL</span>
+          <span className="scroll-frame-sequence__coordinates">PANIPAT · INDIA</span>
+        </motion.aside>
+        <div className="scroll-frame-sequence__image-frame">
+          <canvas ref={ambientCanvasRef} className="scroll-frame-sequence__ambient" aria-hidden="true" />
+          <canvas ref={canvasRef} className="scroll-frame-sequence__canvas" aria-hidden="true" />
+          <div className="scroll-frame-sequence__shade" />
+        </div>
+        <motion.aside
+          className="scroll-frame-sequence__side scroll-frame-sequence__side--right"
+          style={{ opacity: sideOpacity, x: rightSideX }}
+          aria-hidden="true"
+        >
+          <div className="scroll-frame-sequence__sequence">
+            <span>SEQUENCE</span>
+            <span ref={frameCounterRef}>001 / {scrollFrames.length}</span>
+          </div>
+          <div className="scroll-frame-sequence__progress">
+            <motion.span style={{ scaleY: scrollYProgress }} />
+          </div>
+          <div className="scroll-frame-sequence__signature">
+            <span>THOUGHTFULLY MADE</span>
+            <span>FOR BEAUTIFUL LIVING</span>
+          </div>
+        </motion.aside>
+      </div>
+    </section>
+  );
+}
+
+const storyWords = 'At home, the smallest details change how a room feels. Light softened by curtains, the comfort of thoughtfully made upholstery, and textures that invite you to slow down. Crafted with care in Panipat, for the moments that make a space yours.'.split(' ');
+
+function ScrollRevealWord({ word, index, wordCount, scrollYProgress, reduceMotion }) {
+  const start = (index / wordCount) * 0.94;
+  const end = ((index + 1) / wordCount) * 0.94;
+  const opacity = useTransform(scrollYProgress, [start, end], reduceMotion ? [1, 1] : [0.18, 1]);
+
+  return <motion.span style={{ opacity }}>{word}</motion.span>;
+}
+
+function ScrollRevealStory() {
+  const sectionRef = useRef(null);
+  const reduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start start', 'end end'],
+  });
+
+  return (
+    <section ref={sectionRef} className="scroll-reveal-story" aria-label="Our approach to thoughtful living">
+      <div className="scroll-reveal-story__content">
+        <p className="scroll-reveal-story__eyebrow">Made for the feeling of home</p>
+        <p className="scroll-reveal-story__text">
+          {storyWords.map((word, index) => (
+            <React.Fragment key={`${word}-${index}`}>
+              <ScrollRevealWord
+                word={word}
+                index={index}
+                wordCount={storyWords.length}
+                scrollYProgress={scrollYProgress}
+                reduceMotion={reduceMotion}
+              />
+              {index < storyWords.length - 1 ? ' ' : ''}
+            </React.Fragment>
+          ))}
+        </p>
+      </div>
     </section>
   );
 }
@@ -277,73 +561,228 @@ function SpacesShowcase() {
 
 export default function Home() {
   const heroRef = useRef(null);
+  const heroCanvasRef = useRef(null);
+  const ambientCanvasRef = useRef(null);
+  const frameCounterRef = useRef(null);
+  const renderProgressRef = useRef(null);
   const reduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll({
     target: heroRef,
-    offset: ['start start', 'end start'],
+    offset: ['start start', 'end end'],
   });
-  const heroImageY = useTransform(scrollYProgress, [0, 1], reduceMotion ? ['0%', '0%'] : ['0%', '16%']);
-  const heroImageScale = useTransform(scrollYProgress, [0, 1], reduceMotion ? [1, 1] : [1, 1.12]);
+  const heroCopyOpacity = useTransform(scrollYProgress, [0, 0.1, 0.17], reduceMotion ? [1, 1, 1] : [1, 1, 0]);
+
+  useEffect(() => {
+    const canvas = heroCanvasRef.current;
+    const ambientCanvas = ambientCanvasRef.current;
+    const section = heroRef.current;
+    const context = canvas?.getContext('2d');
+    const ambientContext = ambientCanvas?.getContext('2d');
+
+    if (!canvas || !context || !section || heroFrames.length === 0) {
+      console.error('The homepage frame sequence could not be initialized.');
+      return undefined;
+    }
+
+    const imageCache = new Map();
+    let frameIndex = 0;
+    let drawnIndex = -1;
+    let drawRequest = 0;
+    let resizeObserver;
+
+    const frameLabel = (index) => `${String(index + 1).padStart(3, '0')} / ${heroFrames.length}`;
+
+    const draw = (image) => {
+      if (!image?.complete || !image.naturalWidth || !canvas.width || !canvas.height) return;
+
+      const { width, height } = canvas;
+      const scale = window.innerWidth <= 700
+        ? Math.min(width / image.naturalWidth, height / image.naturalHeight)
+        : Math.max(width / image.naturalWidth, height / image.naturalHeight);
+      const drawWidth = image.naturalWidth * scale;
+      const drawHeight = image.naturalHeight * scale;
+
+      context.clearRect(0, 0, width, height);
+      context.drawImage(
+        image,
+        (width - drawWidth) / 2,
+        (height - drawHeight) / 2,
+        drawWidth,
+        drawHeight,
+      );
+
+      if (ambientContext && ambientCanvas && window.innerWidth <= 700) {
+        ambientContext.clearRect(0, 0, ambientCanvas.width, ambientCanvas.height);
+        ambientContext.drawImage(image, 0, 0, ambientCanvas.width, ambientCanvas.height);
+      }
+    };
+
+    const drawNearestFrame = () => {
+      drawRequest = 0;
+      let nearestIndex = -1;
+      let nearestDistance = Infinity;
+
+      imageCache.forEach((image, index) => {
+        if (image.complete && image.naturalWidth > 0) {
+          const distance = Math.abs(index - frameIndex);
+          if (distance < nearestDistance) {
+            nearestIndex = index;
+            nearestDistance = distance;
+          }
+        }
+      });
+
+      if (nearestIndex >= 0 && nearestIndex !== drawnIndex) {
+        drawnIndex = nearestIndex;
+        draw(imageCache.get(nearestIndex));
+      }
+    };
+
+    const requestDraw = () => {
+      if (!drawRequest) drawRequest = window.requestAnimationFrame(drawNearestFrame);
+    };
+
+    const loadFrame = (index) => {
+      if (index < 0 || index >= heroFrames.length || imageCache.has(index)) return;
+
+      const image = new Image();
+      image.decoding = 'async';
+      imageCache.set(index, image);
+      image.onload = requestDraw;
+      image.onerror = () => {
+        imageCache.delete(index);
+        console.error(`Failed to load homepage frame ${frameLabel(index)}.`);
+      };
+      image.src = heroFrames[index];
+    };
+
+    const prepareFrames = (index) => {
+      const first = Math.max(0, index - 8);
+      const last = Math.min(heroFrames.length - 1, index + 16);
+
+      for (let frame = first; frame <= last; frame += 1) loadFrame(frame);
+
+      imageCache.forEach((image, cachedIndex) => {
+        if (cachedIndex < first - 8 || cachedIndex > last + 8) {
+          image.onload = null;
+          image.onerror = null;
+          imageCache.delete(cachedIndex);
+        }
+      });
+    };
+
+    const resizeCanvas = () => {
+      const rect = canvas.getBoundingClientRect();
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * pixelRatio);
+      canvas.height = Math.round(rect.height * pixelRatio);
+      if (ambientCanvas) {
+        ambientCanvas.width = 320;
+        ambientCanvas.height = 180;
+      }
+      drawnIndex = -1;
+      requestDraw();
+    };
+
+    renderProgressRef.current = (progress) => {
+      frameIndex = Math.max(0, Math.min(heroFrames.length - 1, Math.round(progress * (heroFrames.length - 1))));
+      if (frameCounterRef.current) frameCounterRef.current.textContent = frameLabel(frameIndex);
+      prepareFrames(frameIndex);
+      requestDraw();
+    };
+
+    const firstFrame = new Image();
+    firstFrame.decoding = 'async';
+    imageCache.set(0, firstFrame);
+    firstFrame.onload = requestDraw;
+    firstFrame.onerror = () => console.error('Failed to load the first homepage frame.');
+    firstFrame.src = heroFrames[0];
+    renderProgressRef.current(0);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(resizeCanvas);
+      resizeObserver.observe(canvas);
+    } else {
+      window.addEventListener('resize', resizeCanvas);
+    }
+    resizeCanvas();
+
+    return () => {
+      renderProgressRef.current = null;
+      if (drawRequest) window.cancelAnimationFrame(drawRequest);
+      if (resizeObserver) resizeObserver.disconnect();
+      else window.removeEventListener('resize', resizeCanvas);
+      imageCache.forEach((image) => {
+        image.onload = null;
+        image.onerror = null;
+      });
+      imageCache.clear();
+    };
+  }, []);
+
+  useMotionValueEvent(scrollYProgress, 'change', (progress) => {
+    renderProgressRef.current?.(progress);
+  });
 
   return (
     <div className="home-page">
-      <section ref={heroRef} className="home-hero">
-        <motion.img
-          className="home-hero__image"
-          style={{ y: heroImageY, scale: heroImageScale }}
-          src={image1}
-          alt="Sunlit living room dressed in natural textures"
-          fetchPriority="high"
-        />
-        <div className="home-hero__shade" />
-        <div className="home-hero__content">
-          <motion.p
-            className="home-hero__eyebrow"
-            initial={{ opacity: 0, y: reduceMotion ? 0 : 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: reduceMotion ? 0 : 0.25, duration: reduceMotion ? 0.01 : 0.8, ease: [0.22, 1, 0.36, 1] }}
-          >
-            Fabrics for the feeling of home
-          </motion.p>
-          <h1 className="home-hero__title" aria-label="Make room for beautiful living">
-            <span className="home-hero__title-line">
-              <motion.span
-                initial={{ y: reduceMotion ? 0 : '110%', opacity: reduceMotion ? 1 : 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: reduceMotion ? 0 : 0.4, duration: reduceMotion ? 0.01 : 1, ease: [0.22, 1, 0.36, 1] }}
-                aria-hidden="true"
-              >
-                Make room for
-              </motion.span>
-            </span>
-            <span className="home-hero__title-line">
-              <motion.span
-                initial={{ y: reduceMotion ? 0 : '110%', opacity: reduceMotion ? 1 : 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: reduceMotion ? 0 : 0.58, duration: reduceMotion ? 0.01 : 1.05, ease: [0.22, 1, 0.36, 1] }}
-                aria-hidden="true"
-              >
-                <em>beautiful living.</em>
-              </motion.span>
-            </span>
-          </h1>
-          <motion.div
-            className="home-hero__bottom"
-            initial={{ opacity: 0, y: reduceMotion ? 0 : 12 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: reduceMotion ? 0 : 0.95, duration: reduceMotion ? 0.01 : 0.8, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <p>Considered curtains, upholstery &amp; blinds, made with care in Panipat.</p>
-            <Link to="/collections" className="home-round-link" aria-label="Explore our collections">
-              <ArrowUpRight size={21} />
-            </Link>
+      <section
+        ref={heroRef}
+        className="home-hero home-hero--sequence"
+      >
+        <div className="home-hero__stage">
+          <canvas ref={ambientCanvasRef} className="home-hero__ambient" aria-hidden="true" />
+          <canvas ref={heroCanvasRef} className="home-hero__canvas" aria-hidden="true" />
+          <div className="home-hero__shade" />
+          <motion.div className="home-hero__content" style={{ opacity: heroCopyOpacity }}>
+            <motion.p
+              className="home-hero__eyebrow"
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: reduceMotion ? 0 : 0.25, duration: reduceMotion ? 0.01 : 0.8, ease: [0.22, 1, 0.36, 1] }}
+            >
+              Fabrics for the feeling of home
+            </motion.p>
+            <h1 className="home-hero__title" aria-label="Make room for beautiful living">
+              <span className="home-hero__title-line">
+                <motion.span
+                  initial={{ y: reduceMotion ? 0 : '110%', opacity: reduceMotion ? 1 : 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  transition={{ delay: reduceMotion ? 0 : 0.4, duration: reduceMotion ? 0.01 : 1, ease: [0.22, 1, 0.36, 1] }}
+                  aria-hidden="true"
+                >
+                  Make room for
+                </motion.span>
+              </span>
+              <span className="home-hero__title-line">
+                <motion.span
+                  initial={{ y: reduceMotion ? 0 : '110%', opacity: reduceMotion ? 1 : 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  transition={{ delay: reduceMotion ? 0 : 0.58, duration: reduceMotion ? 0.01 : 1.05, ease: [0.22, 1, 0.36, 1] }}
+                  aria-hidden="true"
+                >
+                  <em>beautiful living.</em>
+                </motion.span>
+              </span>
+            </h1>
+            <motion.div
+              className="home-hero__bottom"
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 12 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: reduceMotion ? 0 : 0.95, duration: reduceMotion ? 0.01 : 0.8, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <p>Considered curtains, upholstery &amp; blinds, made with care in Panipat.</p>
+              <Link to="/collections" className="home-round-link" aria-label="Explore our collections">
+                <ArrowUpRight size={21} aria-hidden="true" />
+              </Link>
+            </motion.div>
           </motion.div>
+          <a className="home-hero__scroll" href="#our-story">
+            <span>Scroll to explore</span>
+            <ArrowDown size={15} aria-hidden="true" />
+          </a>
+          <span ref={frameCounterRef} className="home-hero__index">001 / {heroFrames.length}</span>
         </div>
-        <a className="home-hero__scroll" href="#our-story">
-          <span>Scroll to explore</span>
-          <ArrowDown size={15} aria-hidden="true" />
-        </a>
-        <span className="home-hero__index">01 / 04</span>
       </section>
 
       <div id="our-story">
@@ -353,6 +792,8 @@ export default function Home() {
       <SpacesShowcase />
 
       <FullscreenFeature />
+      <ScrollFrameSequence />
+      <ScrollRevealStory />
 
       <section className="collection-section">
         <div className="collection-heading">
